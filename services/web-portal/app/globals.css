@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+:root {
+  /* Authenticated Blue (Chakra) */
+  --gov-blue: #000080;
+  --gov-blue-light: #1a1a99;
+  
+  /* Indian Flag Colors */
+  --gov-saffron: #FF9933;
+  --gov-green: #138808;
+  --gov-white: #FFFFFF;
+
+  /* UI Colors */
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  
+  --primary: var(--gov-blue);
+  --primary-foreground: #ffffff;
+
+  --secondary: #e2e8f0;
+  --secondary-foreground: #1e293b;
+
+  --accent: var(--gov-saffron);
+  --accent-foreground: #ffffff;
+
+  --success: var(--gov-green);
+  --success-foreground: #ffffff;
+
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: var(--gov-blue);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #020617;
+    --foreground: #f8fafc;
+    
+    --primary: #3b82f6; /* Lighter blue for dark mode */
+    --primary-foreground: #0f172a;
+    
+    --card: #0f172a;
+    --card-foreground: #f8fafc;
+    
+    --border: #1e293b;
+    --input: #1e293b;
+    --muted: #1e293b;
+    --muted-foreground: #94a3b8;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), sans-serif;
+}

@@ -1,0 +1,104 @@
+services:
+  # 1. API Gateway / Reverse Proxy
+  gateway:
+    image: traefik:latest
+    command:
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.endpoint=unix:///var/run/docker.sock"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+    environment:
+      - DOCKER_API_VERSION=1.44
+    ports:
+      - "80:80"
+      - "8080:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - aadhaar-net
+
+  # 2. Web Portal (Next.js)
+  web-portal:
+    build:
+      context: ./services/web-portal
+      dockerfile: Dockerfile
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.web.rule=PathPrefix(`/`)"
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+    networks:
+      - aadhaar-net
+
+  # 3. Identity Service (Mock Aadhaar)
+  identity-service:
+    build: ./services/identity-service
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - DATASET_PATH=/docs/api_data_aadhar_demographic
+    volumes:
+      - ./docs:/docs
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.identity.rule=PathPrefix(`/api/identity`)"
+      - "traefik.http.middlewares.identity-strip.stripprefix.prefixes=/api/identity"
+      - "traefik.http.routers.identity.middlewares=identity-strip"
+    networks:
+      - aadhaar-net
+
+  org-service:
+    build: ./services/org-service
+    restart: always
+    ports:
+      - "8000:8000"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.org.rule=PathPrefix(`/api/org`)"
+      - "traefik.http.middlewares.org-strip.stripprefix.prefixes=/api/org"
+      - "traefik.http.routers.org.middlewares=org-strip"
+      - "traefik.http.services.org.loadbalancer.server.port=8000"
+
+    networks:
+      - aadhaar-net
+
+  signing-service:
+    build: ./services/signing-service
+    restart: always
+    ports:
+      - "8001:8001"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.signing.rule=PathPrefix(`/api/sign`)"
+      - "traefik.http.middlewares.signing-strip.stripprefix.prefixes=/api/sign"
+      - "traefik.http.routers.signing.middlewares=signing-strip"
+      - "traefik.http.services.signing.loadbalancer.server.port=8001"
+    networks:
+      - aadhaar-net
+
+  # 4. Database (PostgreSQL)
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: securepassword
+      POSTGRES_DB: aadhaar_platform
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - aadhaar-net
+
+volumes:
+  postgres_data:
+
+
+networks:
+  aadhaar-net:
+    driver: bridge
