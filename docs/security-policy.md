@@ -48,6 +48,38 @@ The platform treats redaction as a **destructive but auditable event**:
 2.  **Rotate**: Immediate rotation of API Keys and Service Account Tokens.
 3.  **Notify**: Alert CERT-In (India) and UIDAI within designated timeframes (usually 6 hours for critical breaches).
 
+## 5. Production Hardening Guidelines
+
+### 5.1 Input Validation & Sanitization
+- All API endpoints must validate input against Pydantic/JSON Schema
+- Aadhaar numbers must match regex: `^[2-9]{1}[0-9]{3}[0-9]{4}[0-9]{4}$`
+- XML inputs must be validated against DTD/XSD before processing
+- File uploads limited to 10MB, allowed types: XML, PDF only
+
+### 5.2 Rate Limiting
+| Endpoint | Limit | Window |
+|----------|-------|--------|
+| `/api/identity/*` | 100 req | 1 min |
+| `/api/org/*` | 200 req | 1 min |
+| `/api/sign/*` | 50 req | 1 min |
+- Implement via Traefik middleware or application-level
+
+### 5.3 Container Security
+- Run containers as non-root user
+- Enable read-only root filesystem where possible
+- Use distroless or slim base images
+- Scan images with Trivy/Clair before deployment
+
+### 5.4 Secrets Management
+- Never commit secrets to Git
+- Use Docker secrets or external vault (HashiCorp Vault, AWS Secrets Manager)
+- Rotate all tokens every 30 days
+
+### 5.5 Monitoring & Alerting
+- Health checks on all services every 30s
+- Alert on: >500ms latency, >1% error rate, container restarts
+- Centralized logging via ELK/Loki stack
+
 ---
-*Last Updated: 2026-01-11*
+*Last Updated: 2026-01-12*
 *Compliance Officer: Senior Architect*
