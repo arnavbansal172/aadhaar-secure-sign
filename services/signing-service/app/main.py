@@ -1,37 +1,42 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from pydantic import BaseModel
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
-from cryptography.hazmat.primitives import serialization
 import base64
 from lxml import etree
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+import os
 
-app = FastAPI(title="Aadhaar Signing Service")
+# Try to use C crypto library, fallback to Python if not available
+USE_C_CRYPTO = False
+try:
+    from . import c_crypto
+    USE_C_CRYPTO = True
+    print("✅ Using C-based libaadhaar_crypto.so for cryptographic operations")
+except Exception as e:
+    print(f"⚠️ C crypto library not available, using Python fallback: {e}")
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+    from cryptography.hazmat.primitives import serialization
+    
+    # Fallback Python key generation
+    _py_private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    _py_public_key = _py_private_key.public_key()
+
+app = FastAPI(title="Aadhaar Signing Service (C-Crypto)")
 
 # --- Performance: Netty-like Event Loop Management ---
-# We use a ThreadPoolExecutor to handle CPU-bound crypto tasks
-# independent of the main asyncio event loop.
 crypto_executor = ThreadPoolExecutor(max_workers=4)
 
-# --- Mock Generic Key Storage ---
-private_key = rsa.generate_private_key(
-    public_exponent=65537,
-    key_size=2048,
-)
-public_key = private_key.public_key()
-
-# CPU-Bound Task: Sign Data
+# CPU-Bound Task: Sign Data (uses C library or Python fallback)
 def blocking_sign_data(data: bytes) -> bytes:
-    return private_key.sign(
-        data,
-        padding.PSS(
-            mgf=padding.MGF1(hashes.SHA256()),
-            salt_length=padding.PSS.MAX_LENGTH
-        ),
-        hashes.SHA256()
-    )
+    if USE_C_CRYPTO:
+        return c_crypto.sign_data(data)
+    else:
+        return _py_private_key.sign(
+            data,
+            padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=padding.PSS.MAX_LENGTH),
+            hashes.SHA256()
+        )
 
 class SignRequest(BaseModel):
     content_b64: str
@@ -39,19 +44,23 @@ class SignRequest(BaseModel):
 
 @app.get("/")
 def read_root():
-    return {"message": "Aadhaar Signing Service is Running (Async/Non-blocking)"}
+    crypto_type = "C-based (libaadhaar_crypto.so)" if USE_C_CRYPTO else "Python (cryptography)"
+    return {"message": f"Aadhaar Signing Service - Crypto: {crypto_type}"}
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok"}
+    return {"status": "ok", "c_crypto": USE_C_CRYPTO}
 
 @app.get("/public-key")
 def get_public_key():
-    pem = public_key.public_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo
-    )
-    return {"public_key_pem": pem.decode("utf-8")}
+    if USE_C_CRYPTO:
+        pem = c_crypto.get_public_key_pem()
+    else:
+        pem = _py_public_key.public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo
+        ).decode("utf-8")
+    return {"public_key_pem": pem}
 
 @app.post("/sign/generic")
 async def sign_generic(req: SignRequest):

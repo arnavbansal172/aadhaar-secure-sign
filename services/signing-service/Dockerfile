@@ -2,12 +2,12 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies for lxml and cryptography if needed
-# (python-slim usually needs build-essential for some wheels, but pure python wheels availability is good these days)
+# Install system dependencies for lxml, cryptography, and libaadhaar_crypto.so
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libxml2-dev \
     libxslt-dev \
+    libssl3 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
