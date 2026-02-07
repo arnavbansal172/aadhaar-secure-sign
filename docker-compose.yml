@@ -81,7 +81,52 @@ services:
     networks:
       - aadhaar-net
 
-  # 4. Database (PostgreSQL)
+  # 4. Biometric Device Simulator (L1 Mock)
+  biometric-service:
+    build: ./services/biometric-service
+    restart: always
+    ports:
+      - "8002:8002"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.biometric.rule=PathPrefix(`/api/biometric`)"
+      - "traefik.http.middlewares.biometric-strip.stripprefix.prefixes=/api/biometric"
+      - "traefik.http.routers.biometric.middlewares=biometric-strip"
+      - "traefik.http.services.biometric.loadbalancer.server.port=8002"
+    networks:
+      - aadhaar-net
+
+  # 5. Face Verification Service
+  face-service:
+    build: ./services/face-service
+    restart: always
+    ports:
+      - "8003:8003"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.face.rule=PathPrefix(`/api/face`)"
+      - "traefik.http.middlewares.face-strip.stripprefix.prefixes=/api/face"
+      - "traefik.http.routers.face.middlewares=face-strip"
+      - "traefik.http.services.face.loadbalancer.server.port=8003"
+    networks:
+      - aadhaar-net
+
+  # 6. Payment Gateway (UPI + RuPay)
+  payment-service:
+    build: ./services/payment-service
+    restart: always
+    ports:
+      - "8004:8004"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.payment.rule=PathPrefix(`/api/payment`)"
+      - "traefik.http.middlewares.payment-strip.stripprefix.prefixes=/api/payment"
+      - "traefik.http.routers.payment.middlewares=payment-strip"
+      - "traefik.http.services.payment.loadbalancer.server.port=8004"
+    networks:
+      - aadhaar-net
+
+  # 7. Database (PostgreSQL)
   db:
     image: postgres:15-alpine
     environment:
